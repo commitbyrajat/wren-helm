@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-ui
+  template:
+    metadata:
+      labels:
+        app: wren-ui
+    spec:
+      containers:
+        - name: wren-ui
+          image: ghcr.io/canner/wren-ui:{{ .Values.wrenUiVersion }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: wren-env
+          env:
+            - name: DB_TYPE
+              value: sqlite
+            - name: SQLITE_FILE
+              value: /app/data/db.sqlite3
+            - name: WREN_ENGINE_ENDPOINT
+              value: "http://wren-engine:{{ .Values.wrenEnginePort }}"
+            - name: WREN_AI_ENDPOINT
+              value: "http://wren-ai-service:{{ .Values.wrenAiServicePort }}"
+            - name: IBIS_SERVER_ENDPOINT
+              value: "http://ibis-server:{{ .Values.ibisServerPort }}"
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: wren-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wren-ui
+spec:
+  type: {{ .Values.uiService.type }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      {{- if and (eq .Values.uiService.type "NodePort") .Values.uiService.nodePort }}
+      nodePort: {{ .Values.uiService.nodePort }}
+      {{- end }}
+  selector:
+    app: wren-ui

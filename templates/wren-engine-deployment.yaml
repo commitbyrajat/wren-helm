@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-engine
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-engine
+  template:
+    metadata:
+      labels:
+        app: wren-engine
+    spec:
+      containers:
+        - name: wren-engine
+          image: ghcr.io/canner/wren-engine:{{ .Values.wrenEngineVersion }}
+          imagePullPolicy: "{{ .Values.imagePullPolicy }}"
+          ports:
+            - containerPort: {{ .Values.wrenEnginePort }}
+          envFrom:
+            - configMapRef:
+                name: wren-env
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: wren-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wren-engine
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.wrenEnginePort }}
+      targetPort: {{ .Values.wrenEnginePort }}
+  selector:
+    app: wren-engine

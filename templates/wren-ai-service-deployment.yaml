@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-ai-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-ai-service
+  template:
+    metadata:
+      labels:
+        app: wren-ai-service
+    spec:
+      containers:
+        - name: wren-ai-service
+          image: ghcr.io/canner/wren-ai-service:{{ .Values.wrenAiServiceVersion }}
+          imagePullPolicy: "{{ .Values.imagePullPolicy }}"
+          ports:
+            - containerPort: {{ .Values.wrenAiServicePort }}
+          envFrom:
+            - configMapRef:
+                name: wren-env
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: data
+              mountPath: /app/data
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: wren-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+        - name: data
+          persistentVolumeClaim:
+            claimName: wren-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wren-ai-service
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.wrenAiServicePort }}
+      targetPort: {{ .Values.wrenAiServicePort }}
+  selector:
+    app: wren-ai-service

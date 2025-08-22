@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ibis-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ibis-server
+  template:
+    metadata:
+      labels:
+        app: ibis-server
+    spec:
+      containers:
+        - name: ibis-server
+          image: ghcr.io/canner/ibis-server:{{ .Values.ibisServerVersion }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - containerPort: {{ .Values.ibisServerPort }}
+          envFrom:
+            - configMapRef:
+                name: wren-env
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: wren-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ibis-server
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.ibisServerPort }}
+      targetPort: {{ .Values.ibisServerPort }}
+  selector:
+    app: ibis-server
